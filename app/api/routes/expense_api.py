@@ -4,7 +4,7 @@ import base64
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from app.dependencies import get_db
-from app.models.response import ExpenseResponse
+from app.models.response import BatchResponse, ExpenseResponse, FailedItem
 from app.models.requests import ExtractRequest, ImageExtractRequest
 from app.models.expense import Expense
 from app.repositories.ExpenseRepo import ExpenseRepository
@@ -40,20 +40,35 @@ async def get_all_expenses(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/extract_from_text")
-async def extract_expense(request: ExtractRequest, db: AsyncSession = Depends(get_db)) -> ExpenseResponse:
+async def extract_expense(request: ExtractRequest, db: AsyncSession = Depends(get_db)) -> BatchResponse:
     # take the raw_text from the request object
     # and pass it to client.extract_expense()
  
     raw_input= request.raw_text
     try:
-        llm_response=   await client.extract_expense(raw_input)
+        llm_response= await client.extract_expense(raw_input)
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
 
-    db_expense= ExpenseRepository(db)
-    db_response= await db_expense.save(llm_response)
 
-    return db_response
+    saved= []
+    failed=[]
+
+    db_expense= ExpenseRepository(db)
+
+    if llm_response["valid"]:
+        for item in llm_response["valid"]:
+            db_response= await db_expense.save(item)
+            saved.append(db_response)
+    if llm_response["failed"]:
+        for item in llm_response["failed"]:
+            failed_item= FailedItem(index=item["index"],reason=item["reason"])
+            failed.append(failed_item)
+
+ 
+    batch_response= BatchResponse(saved=saved,failed=failed)
+
+    return batch_response
 
 @router.post("/extract_from_image")
 async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> ExpenseResponse :

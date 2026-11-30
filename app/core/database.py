@@ -26,6 +26,8 @@ class ExpenseDB(Base):
     __tablename__ = "expenses"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    #user_id= Column(UUID(as_uuid=True),nullable=True)
+    #request_id= Column(UUID(as_uuid=True),nullable=True)
     amount = Column(Numeric)
     currency = Column(String, default="PKR")
     category = Column(String)

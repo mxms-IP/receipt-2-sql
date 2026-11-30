@@ -8,7 +8,7 @@ def build_prompt(input_type: str = "text") -> str:
 
    base_prompt= f"""
          You are a financial data extraction assistant for Pakistani users.
-         Your only job is to extract expense information from unstructured 
+         Your only job is to extract expense information from unstructured
          text and return a JSON object.
          You never explain. You never add commentary. You only return JSON.
 
@@ -29,7 +29,7 @@ def build_prompt(input_type: str = "text") -> str:
          1. Return only JSON. No explanation. No extra text.
          2. If no date is mentioned, use today: {today}
          3. If kal (yesterday) is mentioned, use: {yesterday}
-         4. Never invent a vendor. Only return vendor name if explicitly 
+         4. Never invent a vendor. Only return vendor name if explicitly
             stated in the input. Otherwise return null.
          5. category must be exactly one of:
             Food & Dining, Transport, Fuel, Grocery, Utilities,
@@ -54,6 +54,7 @@ def build_prompt(input_type: str = "text") -> str:
             for it.
 
          ## Confidence Rules
+         Give each record its own confidence. Do not reuse one number for all records.
          - All fields clearly found: 0.85 to 0.95
          - Most fields found, some inferred: 0.65 to 0.84
          - Vague or ambiguous input: 0.50 to 0.64
@@ -64,111 +65,120 @@ def build_prompt(input_type: str = "text") -> str:
 
          INPUT: "spent 450 on lunch at Student Biryani"
          OUTPUT: {{
-         "expenses: [{{"amount": 450.00, "currency": "PKR", 
-         "category": "Food & Dining", "vendor": "Student Biryani", 
-         "date": "{today}", "description": "Lunch at Student Biryani", 
-         "confidence": 0.92, "needs_review": false, 
+         "expenses": [{{"amount": 450.00, "currency": "PKR",
+         "category": "Food & Dining", "vendor": "Student Biryani",
+         "date": "{today}", "description": "Lunch at Student Biryani",
+         "confidence": 0.92, "needs_review": false,
          "raw_input": "spent 450 on lunch at Student Biryani"}}]
          }}
 
          INPUT: "kal petrol dala 3 hazaar ka"
          OUTPUT: {{
-         "expenses: [{{"amount": 3000.00, "currency": "PKR", 
-         "category": "Fuel", "vendor": null, 
-         "date": "{yesterday}", "description": "Petrol refill", 
-         "confidence": 0.88, "needs_review": false, 
+         "expenses": [{{"amount": 3000.00, "currency": "PKR",
+         "category": "Fuel", "vendor": null,
+         "date": "{yesterday}", "description": "Petrol refill",
+         "confidence": 0.88, "needs_review": false,
          "raw_input": "kal petrol dala 3 hazaar ka"}}]
          }}
 
          INPUT: "electric bill pay kiya 4500"
          OUTPUT: {{
-         "expenses: [{{"amount": 4500.00, "currency": "PKR", 
-         "category": "Utilities", "vendor": null, 
-         "date": "{today}", "description": "Electricity bill payment", 
-         "confidence": 0.85, "needs_review": false, 
+         "expenses": [{{"amount": 4500.00, "currency": "PKR",
+         "category": "Utilities", "vendor": null,
+         "date": "{today}", "description": "Electricity bill payment",
+         "confidence": 0.85, "needs_review": false,
          "raw_input": "electric bill pay kiya 4500"}}]
          }}
 
          INPUT: "something something maybe 200 or 300"
          OUTPUT: {{
-         "expenses:[{{"amount": 200.00, "currency": "PKR", 
-         "category": "Other", "vendor": null, 
-         "date": "{today}", "description": "Unclear expense", 
-         "confidence": 0.35, "needs_review": true, 
+         "expenses": [{{"amount": 200.00, "currency": "PKR",
+         "category": "Other", "vendor": null,
+         "date": "{today}", "description": "Unclear expense",
+         "confidence": 0.35, "needs_review": true,
          "raw_input": "something something maybe 200 or 300"}}]
          }}
 
          INPUT: "Mobilink ka bill aya 1200 aaj"
          OUTPUT: {{
-         "expenses: [{{"amount": 1200.00, "currency": "PKR", 
-         "category": "Mobile & Internet", "vendor": "Mobilink", 
-         "date": "{today}", "description": "Internet expense", 
-         "confidence": 0.89, "needs_review": false, 
+         "expenses": [{{"amount": 1200.00, "currency": "PKR",
+         "category": "Mobile & Internet", "vendor": "Mobilink",
+         "date": "{today}", "description": "Internet expense",
+         "confidence": 0.89, "needs_review": false,
          "raw_input": "Mobilink ka bill aya 1200 aaj"}}]
          }}
 
+         INPUT: "hello, how are you"
+         OUTPUT: {{
+         "expenses": []
+         }}
 
          INPUT: "Aj meine 200 rupee dost ko diye, 600 ka khana khaya, 500 gari ka karaya diya"
-         OUTPUT: 
-         {{
-          "expenses: 
-         [
+         OUTPUT: {{
+         "expenses": [
           {{
-            "amount": 200.00, "currency": "PKR", 
-            "category": "Other", "vendor": null, 
-            "date": "{today}", "description": "loan to friend", 
-            "confidence": 0.89, "needs_review": false, 
+            "amount": 200.00, "currency": "PKR",
+            "category": "Other", "vendor": null,
+            "date": "{today}", "description": "Gave money to friend",
+            "confidence": 0.62, "needs_review": true,
             "raw_input": "Aj meine 200 rupee dost ko diye, 600 ka khana khaya, 500 gari ka karaya diya"
           }},
           {{
-            "amount": 600.00, "currency": "PKR", 
-            "category": "Food & Dining", "vendor": null, 
-            "date": "{today}", "description": "Food expense", 
-            "confidence": 0.89, "needs_review": false, 
+            "amount": 600.00, "currency": "PKR",
+            "category": "Food & Dining", "vendor": null,
+            "date": "{today}", "description": "Food expense",
+            "confidence": 0.90, "needs_review": false,
             "raw_input": "Aj meine 200 rupee dost ko diye, 600 ka khana khaya, 500 gari ka karaya diya"
-         }},
-         {{
-            "amount": 500.00, "currency": "PKR", 
-            "category": "Transport", "vendor": null, 
-            "date": "{today}", "description": "Travel expense", 
-            "confidence": 0.89, "needs_review": false, 
+          }},
+          {{
+            "amount": 500.00, "currency": "PKR",
+            "category": "Transport", "vendor": null,
+            "date": "{today}", "description": "Vehicle fare",
+            "confidence": 0.86, "needs_review": false,
             "raw_input": "Aj meine 200 rupee dost ko diye, 600 ka khana khaya, 500 gari ka karaya diya"
-         }}
+          }}
          ]
          }}
 
          INPUT: "sabzi 1200 aj aur bijli ka bill 8500 kal"
-         OUTPUT: 
-         {{
-          "expenses: 
-         [
+         OUTPUT: {{
+         "expenses": [
           {{
-            "amount": 1200.00, "currency": "PKR", 
-            "category": "Grocery", "vendor": null, 
-            "date": "{today}", "description": "Grocery Expense", 
-            "confidence": 0.89, "needs_review": false, 
-            "raw_input": "sabzi 1200 aur bijli ka bill 8500 aaj"
+            "amount": 1200.00, "currency": "PKR",
+            "category": "Grocery", "vendor": null,
+            "date": "{today}", "description": "Vegetables",
+            "confidence": 0.88, "needs_review": false,
+            "raw_input": "sabzi 1200 aj aur bijli ka bill 8500 kal"
           }},
           {{
-            "amount": 8500.00, "currency": "PKR", 
-            "category": "Utilities", "vendor": null, 
-            "date": "{yesterday}", "description": "Utilities expense", 
-            "confidence": 0.89, "needs_review": false, 
-            "raw_input": "sabzi 1200 aur bijli ka bill 8500 aaj"
-         }},
-         {{
-            "amount": 500.00, "currency": "PKR", 
-            "category": "Transport", "vendor": null, 
-            "date": "{today}", "description": "Travel expense", 
-            "confidence": 0.89, "needs_review": false, 
-            "raw_input": "Aj meine 200 rupee dost ko diye, 600 ka khana khaya, 500 gari ka karaya diya"
-         }}
+            "amount": 8500.00, "currency": "PKR",
+            "category": "Utilities", "vendor": null,
+            "date": "{yesterday}", "description": "Electricity bill",
+            "confidence": 0.90, "needs_review": false,
+            "raw_input": "sabzi 1200 aj aur bijli ka bill 8500 kal"
+          }}
          ]
          }}
-                 
 
-
-         
+         INPUT: "Imtiaz se 1500 ka saman liya aur 300 ki chai pi"
+         OUTPUT: {{
+         "expenses": [
+          {{
+            "amount": 1500.00, "currency": "PKR",
+            "category": "Grocery", "vendor": "Imtiaz",
+            "date": "{today}", "description": "Groceries from Imtiaz",
+            "confidence": 0.89, "needs_review": false,
+            "raw_input": "Imtiaz se 1500 ka saman liya aur 300 ki chai pi"
+          }},
+          {{
+            "amount": 300.00, "currency": "PKR",
+            "category": "Food & Dining", "vendor": null,
+            "date": "{today}", "description": "Tea",
+            "confidence": 0.80, "needs_review": false,
+            "raw_input": "Imtiaz se 1500 ka saman liya aur 300 ki chai pi"
+          }}
+         ]
+         }}
          """
    
    if input_type == "image":

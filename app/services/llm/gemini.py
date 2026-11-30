@@ -55,8 +55,7 @@ class GeminiClient:
                     expense= Expense.model_validate(item)
                     valid.append(expense)
                 except ValidationError as e:
-                    failed.append({"index": index, "reason": e.errors()[0]["msg"]})
-                    
+                    failed.append({"index": index, "reason": e.errors()[0]["msg"]})             
     
             return valid, failed
 
@@ -80,9 +79,6 @@ class GeminiClient:
             self._log_usage(response)
            
             raw_json = json.loads(response.text)
-            print("----------------------Received-------------------------------")
-            print(raw_json)
-            raw_json["expenses"][0]["amount"] = -5.00
             expense= self.parse_batch(raw_json)
           
             return { "valid": expense[0], "failed": expense[1]}

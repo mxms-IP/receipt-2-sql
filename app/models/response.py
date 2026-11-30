@@ -24,3 +24,11 @@ class ExpenseResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+class FailedItem(BaseModel):
+    index: int
+    reason: str
+    
+class BatchResponse(BaseModel):
+    saved: list[ExpenseResponse]
+    failed: list[FailedItem]
