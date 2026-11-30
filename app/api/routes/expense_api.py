@@ -23,8 +23,10 @@ router = APIRouter(prefix="/expenses", tags=["expenses"])
 client= GeminiClient()
 whisper = WhisperClient()
 
-ALLOWED_MIME_TYPES = {
+ALLOWED_MIME_TYPES_IMAGES = {
     "image/jpeg", "image/jpg", "image/png", "image/webp",
+}
+ALLOWED_MIME_TYPES_AUDIO = {
     "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/mp4", "audio/x-m4a"
 }
 
@@ -71,19 +73,18 @@ async def extract_expense(request: ExtractRequest, db: AsyncSession = Depends(ge
     return batch_response
 
 @router.post("/extract_from_image")
-async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> ExpenseResponse :
+async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> BatchResponse :
 
     content = await file.read()
     # Validation 1: check file.content_type is in ALLOWED_MIME_TYPES
     # if not, raise HTTPException with status_code=400
-    if file.content_type not in ALLOWED_MIME_TYPES:
+    if file.content_type not in ALLOWED_MIME_TYPES_IMAGES:
         raise HTTPException(status_code=400, detail="Unsupported format. Supported formats are jpeg,jpg,png,webp.")
     
     # Validation 2: read the file bytes into a variable called content
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="File too large. Maximum size is 5MB.")
     
-
     encoded_string = base64.b64encode(content).decode("utf-8")
 
     try:
@@ -91,16 +92,29 @@ async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSess
     except ValueError as e:
             raise HTTPException(status_code=503, detail=str(e))
 
-    db_expense= ExpenseRepository(db)
-    db_response= await db_expense.save(llm_response)
+    saved= []
+    failed=[]
 
-    return db_response
+    db_expense= ExpenseRepository(db)
+
+    if llm_response["valid"]:
+        for item in llm_response["valid"]:
+            db_response= await db_expense.save(item)
+            saved.append(db_response)
+    if llm_response["failed"]:
+        for item in llm_response["failed"]:
+            failed_item= FailedItem(index=item["index"],reason=item["reason"])
+            failed.append(failed_item)
+
+ 
+    batch_response= BatchResponse(saved=saved,failed=failed)
+
+    return batch_response
 
 @router.post("/extract_from_audio")
-async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> ExpenseResponse :
+async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> BatchResponse :
 
-    
-    if file.content_type not in ALLOWED_MIME_TYPES:
+    if file.content_type not in ALLOWED_MIME_TYPES_AUDIO:
             raise HTTPException(status_code=400, detail="Unsupported format. Supported formats are mp3, wav, ogg, m4a.")
         
 
@@ -119,7 +133,23 @@ async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSess
         os.remove(tmp_path)
 
     db_expense= ExpenseRepository(db)
-    db_response= await db_expense.save(llm_response)
+
+    saved=[]
+    failed=[]
+
+    if llm_response["valid"]:
+            for item in llm_response["valid"]:
+                db_response= await db_expense.save(item)
+                saved.append(db_response)
+    if llm_response["failed"]:
+            for item in llm_response["failed"]:
+                failed_item= FailedItem(index=item["index"],reason=item["reason"])
+                failed.append(failed_item)
+    
+     
+    batch_response= BatchResponse(saved=saved,failed=failed)
+              
+              
 
    
     return db_response
