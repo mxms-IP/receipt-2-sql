@@ -1,6 +1,6 @@
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 from datetime import date
 
@@ -57,6 +57,15 @@ class Expense(BaseModel):
             )
         return v
 
+    @field_validator("amount", mode="before")
+    @classmethod
+    def clean_amount(cls, v: Any) -> Any:
+        if v is None or v == "":
+             raise ValueError("Amount cannot be empty.")
+        if isinstance(v, str):
+            return v.replace("$", "").replace(",", "").strip()
+        return v
+
    
     @model_validator(mode="after")
     def set_needs_review_flag(self) -> "Expense":
@@ -67,3 +76,6 @@ class Expense(BaseModel):
             self.needs_review= True
 
         return self
+
+    
+    

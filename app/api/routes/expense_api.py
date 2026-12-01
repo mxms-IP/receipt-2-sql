@@ -1,8 +1,10 @@
 # app/api/routes/expenses.py
 
 import base64
+import logging
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from pydantic import ValidationError
 from app.dependencies import get_db
 from app.models.response import BatchResponse, ExpenseResponse, FailedItem
 from app.models.requests import ExtractRequest, ImageExtractRequest
@@ -16,7 +18,7 @@ from fastapi import Depends
 import tempfile
 import os
 
-
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 
 #client = OpenRouterClient()
@@ -52,20 +54,25 @@ async def extract_expense(request: ExtractRequest, db: AsyncSession = Depends(ge
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
 
-
-    saved= []
     failed=[]
+    saved=[]
 
     db_expense= ExpenseRepository(db)
-
-    if llm_response["valid"]:
-        for item in llm_response["valid"]:
-            db_response= await db_expense.save(item)
-            saved.append(db_response)
-    if llm_response["failed"]:
-        for item in llm_response["failed"]:
-            failed_item= FailedItem(index=item["index"],reason=item["reason"])
-            failed.append(failed_item)
+    try:
+        if llm_response["valid"]:
+            saved= await db_expense.save_many(llm_response["valid"])
+                
+        if llm_response["failed"]:
+            for item in llm_response["failed"]:
+                failed_item= FailedItem(index=item["index"],reason=item["reason"])
+                failed.append(failed_item)
+                
+    except ValidationError as e:
+            # log the error
+            # then raise a ValueError explaining pydantic validation failed
+            logger.error(f"Pydantic validation failed: {e}")
+            raise ValueError("Data failed to pass pydantic validation")
+    
 
  
     batch_response= BatchResponse(saved=saved,failed=failed)
@@ -92,15 +99,14 @@ async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSess
     except ValueError as e:
             raise HTTPException(status_code=503, detail=str(e))
 
-    saved= []
-    failed=[]
 
+    failed=[]
+    saved=[]
     db_expense= ExpenseRepository(db)
 
     if llm_response["valid"]:
-        for item in llm_response["valid"]:
-            db_response= await db_expense.save(item)
-            saved.append(db_response)
+        saved= await db_expense.save_many(llm_response["valid"])
+           
     if llm_response["failed"]:
         for item in llm_response["failed"]:
             failed_item= FailedItem(index=item["index"],reason=item["reason"])
@@ -123,10 +129,10 @@ async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSess
         tmp.write(contents)
         tmp_path = tmp.name 
 
-    content_text= await whisper.transcribe(tmp_path) #returns transcribed text
-
     try:
+        content_text= await whisper.transcribe(tmp_path)
         llm_response=  await client.extract_expense(content_text)
+
     except ValueError as e:
             raise HTTPException(status_code=503, detail=str(e))
     finally:
@@ -134,13 +140,12 @@ async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSess
 
     db_expense= ExpenseRepository(db)
 
-    saved=[]
     failed=[]
+    saved=[]
 
     if llm_response["valid"]:
-            for item in llm_response["valid"]:
-                db_response= await db_expense.save(item)
-                saved.append(db_response)
+        saved= await db_expense.save_many(llm_response["valid"])
+                
     if llm_response["failed"]:
             for item in llm_response["failed"]:
                 failed_item= FailedItem(index=item["index"],reason=item["reason"])
@@ -152,7 +157,7 @@ async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSess
               
 
    
-    return db_response
+    return batch_response
 
     
 

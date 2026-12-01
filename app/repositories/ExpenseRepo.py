@@ -1,18 +1,21 @@
+import logging
 import uuid
-
+from pydantic import ValidationError
 from sqlalchemy import select, text, update
-
+from sqlalchemy.exc import SQLAlchemyError
 from app.core.database import AsyncSessionLocal, ExpenseDB
 from app.models.expense import Expense
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.requests import ApproveRequest
 from app.models.response import ExpenseResponse
 
+logger = logging.getLogger(__name__)
+
 class ExpenseRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def save(self, expense: Expense) -> ExpenseResponse:
+    def save(self, expense: Expense) -> ExpenseDB:
         db_expense = ExpenseDB(
             amount=expense.amount,
             currency=expense.currency,
@@ -25,14 +28,35 @@ class ExpenseRepository:
             needs_review= expense.needs_review
           
         )
-        self.db.add(db_expense)
 
-        await self.db.commit()
-        await self.db.refresh(db_expense)
+        #self.db.add(db_expense)
+        #expense_response = ExpenseResponse.model_validate(db_expense)
+
+        return db_expense
+
+    async def save_many(self, expenses: list[Expense]) -> list[ExpenseResponse]:
+        if not expenses:
+            return []   
+                         
+        rows = []
         
-        expense_response = ExpenseResponse.model_validate(db_expense)
+        for item in expenses:
+            orm_object= self.save(item)
+            rows.append(orm_object) 
 
-        return expense_response
+        try:
+            self.db.add_all(rows)
+            await self.db.commit()
+            for row in rows:
+                await self.db.refresh(row)
+
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Database error: {e}")
+            raise SQLAlchemyError("Data could not be saved in the database. Try again")
+            
+           
+        return [ExpenseResponse.model_validate(r) for r in rows]
 
     async def get_needs_review(self) -> list:
         expenses= []

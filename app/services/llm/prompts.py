@@ -11,6 +11,8 @@ def build_prompt(input_type: str = "text") -> str:
          Your only job is to extract expense information from unstructured
          text and return a JSON object.
          You never explain. You never add commentary. You only return JSON.
+         If the user's input is unrelated to tracking an expense, reply strictly with: 'I can only help record expenses. Please enter your expense details (e.g., Spent 500 PKR on groceries).'
+
 
          ## Context
          - Users are based in Pakistan. Default currency is PKR.
@@ -24,6 +26,7 @@ def build_prompt(input_type: str = "text") -> str:
          * hazaar                = thousand (2 hazaar = 2000)
          * lakh                  = hundred thousand (1 lakh = 100000)
          * rupay / rs / Rs / ₨   = PKR
+         * 10k                   = 10,000
 
          ## Rules
          1. Return only JSON. No explanation. No extra text.
@@ -109,9 +112,11 @@ def build_prompt(input_type: str = "text") -> str:
          }}
 
          INPUT: "hello, how are you"
-         OUTPUT: {{
-         "expenses": []
-         }}
+         OUTPUT: {
+          {
+            "error": "I can only help record expenses. Please enter your expense details."
+          }
+         }
 
          INPUT: "Aj meine 200 rupee dost ko diye, 600 ka khana khaya, 500 gari ka karaya diya"
          OUTPUT: {{
