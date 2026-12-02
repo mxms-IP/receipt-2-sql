@@ -2,6 +2,7 @@
 
 import base64
 from http.client import HTTPException
+import uuid
 from pydantic import ValidationError
 from google import genai
 from google.genai import types
@@ -46,17 +47,22 @@ class GeminiClient:
     def parse_batch(raw_json: dict) -> tuple[list[Expense], list[dict]]:
             valid = []
             failed = []
-    
-            batch = ExpenseBatch.model_validate(raw_json)   # shape check only
-    
-            for index, item in enumerate(batch.expenses):
-                try:
-                    expense= Expense.model_validate(item)
-                    valid.append(expense)
-                except ValidationError as e:
-                    failed.append({"index": index, "reason": f"{e.errors()[0]["loc"][0]}:{e.errors()[0]["msg"]}"})             
-    
-            return valid, failed
+            try:
+                batch = ExpenseBatch.model_validate(raw_json)   # shape check only
+        
+                for index, item in enumerate(batch.expenses):
+                    try:
+                        expense= Expense.model_validate(item)
+                        valid.append(expense)
+                    except ValidationError as e:
+                        failed.append({"index": index, "reason": f"{e.errors()[0]["loc"][0]}:{e.errors()[0]["msg"]}"})    
+
+                return valid, failed
+                     
+            except ValidationError as e:
+                logger.error(f"Pydantic validation failed: {e}")
+                raise ValueError("Data failed to pass pydantic validation: ExpenseBatch")
+            
 
     async def extract_expense(self, raw_input: str) -> Expense:
         # clean the input

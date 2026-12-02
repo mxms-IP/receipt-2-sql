@@ -9,6 +9,8 @@ from app.models.expense import Currency, ExpenseCategory
 
 class ExpenseResponse(BaseModel):
     id: uuid.UUID
+    user_id: uuid.UUID
+    request_id: uuid.UUID
     amount: Decimal
     currency: Currency
     category: ExpenseCategory

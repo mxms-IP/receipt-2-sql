@@ -2,6 +2,7 @@ import binascii
 from decimal import Decimal
 from typing import Optional
 from datetime import date, datetime
+import uuid
 from pydantic import BaseModel, Field, ValidationError, field_validator
 import base64
 
@@ -26,10 +27,15 @@ class ImageExtractRequest(BaseModel):
     
         return v
 
+
 class ApproveRequest(BaseModel):
-       amount: Decimal
-       currency: Currency
-       category: ExpenseCategory
-       vendor: Optional[str]
-       description: Optional[str]
-       date: date
+    amount: Optional[Decimal] = None
+    currency: Optional[Currency] = None
+    category: Optional[ExpenseCategory] = None
+    vendor: Optional[str] = None
+    description: Optional[str] = None
+    date: Optional[date] = None
+    needs_review: Optional[bool] = None
+
+    class Config:
+        from_attributes = True

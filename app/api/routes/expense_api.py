@@ -2,6 +2,7 @@
 
 import base64
 import logging
+import uuid
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import ValidationError
@@ -25,6 +26,8 @@ router = APIRouter(prefix="/expenses", tags=["expenses"])
 client= GeminiClient()
 whisper = WhisperClient()
 
+user_id= "a83fa17a-8092-4054-9c9d-ff15648144e9"
+
 ALLOWED_MIME_TYPES_IMAGES = {
     "image/jpeg", "image/jpg", "image/png", "image/webp",
 }
@@ -34,22 +37,24 @@ ALLOWED_MIME_TYPES_AUDIO = {
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
 
-@router.get("/get-all-expense")
-async def get_all_expenses(db: AsyncSession = Depends(get_db)):
+@router.get("/get-all-expense/{user_id}")
+async def get_all_expenses(user_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
 
      db_expense = ExpenseRepository(db)
-     response = await db_expense.get_all()
+     response = await db_expense.get_all(user_id)
 
      return response
 
-
-@router.post("/extract_from_text")
-async def extract_expense(request: ExtractRequest, db: AsyncSession = Depends(get_db)) -> BatchResponse:
+#user id should be passed here to know which user is giving prompt and uuid value should be assigned to request_id after sending request to LLM
+@router.post("/extract_from_text/{user_id}")
+async def extract_expense(request: ExtractRequest, user_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> BatchResponse:
     # take the raw_text from the request object
     # and pass it to client.extract_expense()
  
+    request_id= uuid.uuid4()
     raw_input= request.raw_text
     try:
+
         llm_response= await client.extract_expense(raw_input)
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
@@ -60,7 +65,8 @@ async def extract_expense(request: ExtractRequest, db: AsyncSession = Depends(ge
     db_expense= ExpenseRepository(db)
     try:
         if llm_response["valid"]:
-            saved= await db_expense.save_many(llm_response["valid"])
+            
+            saved= await db_expense.save_many(llm_response["valid"], user_id, request_id)
                 
         if llm_response["failed"]:
             for item in llm_response["failed"]:
@@ -79,8 +85,8 @@ async def extract_expense(request: ExtractRequest, db: AsyncSession = Depends(ge
 
     return batch_response
 
-@router.post("/extract_from_image")
-async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> BatchResponse :
+@router.post("/extract_from_image/{user_id}")
+async def extract_expense_from_image(user_id: uuid.UUID, file: UploadFile = File(...),  db: AsyncSession = Depends(get_db)) -> BatchResponse :
 
     content = await file.read()
     # Validation 1: check file.content_type is in ALLOWED_MIME_TYPES
@@ -92,6 +98,7 @@ async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSess
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="File too large. Maximum size is 5MB.")
     
+    request_id= uuid.uuid4()
     encoded_string = base64.b64encode(content).decode("utf-8")
 
     try:
@@ -105,7 +112,7 @@ async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSess
     db_expense= ExpenseRepository(db)
 
     if llm_response["valid"]:
-        saved= await db_expense.save_many(llm_response["valid"])
+        saved= await db_expense.save_many(llm_response["valid"], user_id, request_id)
            
     if llm_response["failed"]:
         for item in llm_response["failed"]:
@@ -117,8 +124,8 @@ async def extract_expense_from_image(file: UploadFile = File(...), db: AsyncSess
 
     return batch_response
 
-@router.post("/extract_from_audio")
-async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> BatchResponse :
+@router.post("/extract_from_audio/{user_id}")
+async def extract_expense_from_audio(user_id: uuid.UUID, file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> BatchResponse :
 
     if file.content_type not in ALLOWED_MIME_TYPES_AUDIO:
             raise HTTPException(status_code=400, detail="Unsupported format. Supported formats are mp3, wav, ogg, m4a.")
@@ -129,6 +136,7 @@ async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSess
         tmp.write(contents)
         tmp_path = tmp.name 
 
+    request_id= uuid.uuid4()
     try:
         content_text= await whisper.transcribe(tmp_path)
         llm_response=  await client.extract_expense(content_text)
@@ -144,7 +152,7 @@ async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSess
     saved=[]
 
     if llm_response["valid"]:
-        saved= await db_expense.save_many(llm_response["valid"])
+        saved= await db_expense.save_many(llm_response["valid"], user_id, request_id)
                 
     if llm_response["failed"]:
             for item in llm_response["failed"]:
@@ -154,9 +162,6 @@ async def extract_expense_from_audio(file: UploadFile = File(...), db: AsyncSess
      
     batch_response= BatchResponse(saved=saved,failed=failed)
               
-              
-
-   
     return batch_response
 
     

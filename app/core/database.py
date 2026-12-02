@@ -26,9 +26,9 @@ class ExpenseDB(Base):
     __tablename__ = "expenses"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    #user_id= Column(UUID(as_uuid=True),nullable=True)
-    #request_id= Column(UUID(as_uuid=True),nullable=True)
-    amount = Column(Numeric)
+    user_id= Column(UUID(as_uuid=True),nullable=True)
+    request_id= Column(UUID(as_uuid=True),nullable=True)
+    amount = Column(Numeric(12,2))
     currency = Column(String, default="PKR")
     category = Column(String)
     vendor = Column(String, nullable=True)
@@ -38,12 +38,12 @@ class ExpenseDB(Base):
     raw_input = Column(String)
     needs_review = Column(Boolean)
     created_at = Column(
-        DateTime(timezone=True),
+        DateTime(timezone=settings.DEFAULT_TIMEZONE),
         server_default=func.now(),
         nullable=False
     )
     updated_at = Column(
-        DateTime(timezone=True),
+        DateTime(timezone=settings.DEFAULT_TIMEZONE),
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False

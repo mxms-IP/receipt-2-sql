@@ -15,8 +15,10 @@ class ExpenseRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    def save(self, expense: Expense) -> ExpenseDB:
+    def _to_rows(self, expense: Expense, user_id, request_id) -> ExpenseDB:
         db_expense = ExpenseDB(
+            user_id= user_id,
+            request_id=request_id,
             amount=expense.amount,
             currency=expense.currency,
             category=expense.category,
@@ -28,20 +30,16 @@ class ExpenseRepository:
             needs_review= expense.needs_review
           
         )
-
-        #self.db.add(db_expense)
-        #expense_response = ExpenseResponse.model_validate(db_expense)
-
         return db_expense
 
-    async def save_many(self, expenses: list[Expense]) -> list[ExpenseResponse]:
+    async def save_many(self, expenses: list[Expense], user_id: uuid.UUID, request_id: uuid.UUID) -> list[ExpenseResponse]:
         if not expenses:
             return []   
                          
         rows = []
         
         for item in expenses:
-            orm_object= self.save(item)
+            orm_object= self._to_rows(item, user_id, request_id)
             rows.append(orm_object) 
 
         try:
@@ -58,9 +56,9 @@ class ExpenseRepository:
            
         return [ExpenseResponse.model_validate(r) for r in rows]
 
-    async def get_needs_review(self) -> list:
+    async def get_needs_review(self, user_id: uuid.UUID) -> list:
         expenses= []
-        stmt = select(ExpenseDB).where(ExpenseDB.needs_review == True)
+        stmt = select(ExpenseDB).where(ExpenseDB.needs_review == True and ExpenseDB.user_id == user_id)
         response= await self.db.execute(stmt)
     
         
@@ -69,9 +67,9 @@ class ExpenseRepository:
             expenses.append(result)
         return expenses
 
-    async def get_all(self)-> list:
+    async def get_all(self, user_id: uuid.UUID)-> list:
         expenses= []
-        stmt= select(ExpenseDB)
+        stmt= select(ExpenseDB).where(ExpenseDB.user_id == user_id)
         response= await self.db.execute(stmt)
 
         for row in response.scalars().all():
@@ -79,10 +77,10 @@ class ExpenseRepository:
             expenses.append(result)
         return expenses
 
-    async def update(self,id: uuid.UUID, expense: ApproveRequest) -> ExpenseResponse:
+    async def update(self, id: uuid.UUID, user_id: uuid.UUID, expense: ApproveRequest) -> ExpenseResponse:
         stmt = (
                     update(ExpenseDB)
-                    .where(ExpenseDB.id == id)
+                    .where(ExpenseDB.id == id and ExpenseDB.user_id == user_id)
                     .values(
                         amount=expense.amount,
                         currency=expense.currency,
@@ -104,9 +102,27 @@ class ExpenseRepository:
         
         return expense_response
 
-    async def get_expenseby_id(self, expense_id: uuid.UUID):
+    async def approve(self, id: uuid.UUID, user_id: uuid.UUID, expense: ApproveRequest) -> ExpenseResponse:
+            stmt = (
+                        update(ExpenseDB)
+                        .where(ExpenseDB.id == id, ExpenseDB.user_id == user_id)
+                        .values(**expense)
+                        .returning(ExpenseDB)
+                    )
+          
+            response = await self.db.execute(stmt)
+    
+            await self.db.commit()
+    
+            row = response.scalars().first()
+            expense_response = ExpenseResponse.model_validate(row) if row else None
+            
+            return expense_response
+    
 
-        stmt = select(ExpenseDB).where(ExpenseDB.id == expense_id)
+    async def get_expense_by_id(self,user_id: uuid.UUID, id: uuid.UUID)-> ExpenseResponse:
+
+        stmt = select(ExpenseDB).where(ExpenseDB.id == id, ExpenseDB.user_id == user_id)
         response= await self.db.execute(stmt)
         row = response.scalars().first()  # Extracts the row as a dict-like object (or None)
 
@@ -114,5 +130,8 @@ class ExpenseRepository:
             return None
 
         expense_response = ExpenseResponse.model_validate(row)
-
         return expense_response
+
+
+
+    # first in update 
