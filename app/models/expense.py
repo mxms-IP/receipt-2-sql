@@ -51,6 +51,11 @@ class Expense(BaseModel):
         You can't have spent money tomorrow.
         This catches model hallucinations where it invents future dates.
         """
+        if v is None:
+            raise ValueError(
+                        f"Date cannot be empty"
+                    )
+        
         if v > date.today():
             raise ValueError(
                 f"Expense date {v} is in the future. "

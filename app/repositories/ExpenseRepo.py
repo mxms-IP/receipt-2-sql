@@ -6,8 +6,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.database import AsyncSessionLocal, ExpenseDB
 from app.models.expense import Expense
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.requests import ApproveRequest
 from app.models.response import ExpenseResponse
+from app.models.requests import ApproveRequest, UpdateRequest
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ class ExpenseRepository:
 
     async def get_needs_review(self, user_id: uuid.UUID) -> list:
         expenses= []
-        stmt = select(ExpenseDB).where(ExpenseDB.needs_review == True and ExpenseDB.user_id == user_id)
+        stmt = select(ExpenseDB).where(ExpenseDB.needs_review == True,ExpenseDB.user_id == user_id)
         response= await self.db.execute(stmt)
     
         
@@ -77,10 +77,10 @@ class ExpenseRepository:
             expenses.append(result)
         return expenses
 
-    async def update(self, id: uuid.UUID, user_id: uuid.UUID, expense: ApproveRequest) -> ExpenseResponse:
+    async def update(self, id: uuid.UUID, user_id: uuid.UUID, expense: UpdateRequest) -> ExpenseResponse:
         stmt = (
                     update(ExpenseDB)
-                    .where(ExpenseDB.id == id and ExpenseDB.user_id == user_id)
+                    .where(ExpenseDB.id == id, ExpenseDB.user_id == user_id)
                     .values(
                         amount=expense.amount,
                         currency=expense.currency,

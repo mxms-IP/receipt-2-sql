@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     MIN_CONFIDENCE_THRESHOLD: float = 0.70    # below this, a record is flagged for review
     MAX_INPUT_LENGTH: int = 2000
 
+    #Rate Limits
+    default_limit: str 
+    extract_limit: str
+
     class Config:
         env_file = ".env"
         case_sensitive = True

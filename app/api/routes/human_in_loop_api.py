@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import get_db
 from app.models.expense import Expense
-from app.models.requests import ApproveRequest
 from app.repositories.ExpenseRepo import ExpenseRepository
+from app.models.requests import ApproveRequest, UpdateRequest
+
 
 review_router= APIRouter(tags=["review"])
 
@@ -19,17 +20,17 @@ async def needs_reviews(user_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
 
     return response
 
-
 @review_router.put("/expenses/{id}/update/{user_id}")
-async def update(user_id: uuid.UUID, id: uuid.UUID , request: ApproveRequest, db: AsyncSession = Depends(get_db)):
+async def update(user_id: uuid.UUID, id: uuid.UUID , request: UpdateRequest, db: AsyncSession = Depends(get_db)):
 
     db_expense= ExpenseRepository(db)
-    approved_response= await db_expense.update(id,user_id, request)
+    updated_response= await db_expense.update(id,user_id, request)
 
-    if approved_response is None:
+    if updated_response is None:
         raise HTTPException(status_code=404, detail="This id does not exist")
 
-    return {"status": "approved", "response": approved_response}
+    return {"status": "approved", "response": updated_response}
+
 
 @review_router.patch("/expenses/{id}/approve/{user_id}")
 async def approve(user_id: uuid.UUID, id: uuid.UUID, request: ApproveRequest, db: AsyncSession = Depends(get_db)):

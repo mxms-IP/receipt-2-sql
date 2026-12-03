@@ -4,8 +4,9 @@ import base64
 import logging
 import uuid
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from pydantic import ValidationError
+from app.core.config import get_settings
 from app.dependencies import get_db
 from app.models.response import BatchResponse, ExpenseResponse, FailedItem
 from app.models.requests import ExtractRequest, ImageExtractRequest
@@ -15,6 +16,7 @@ from app.services.llm.gemini import GeminiClient
 from app.services.llm.openrouter import OpenRouterClient
 from app.services.audio.whisper import WhisperClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.limiter import limiter
 from fastapi import Depends
 import tempfile
 import os
@@ -22,7 +24,8 @@ import os
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 
-#client = OpenRouterClient()
+settings = get_settings()
+
 client= GeminiClient()
 whisper = WhisperClient()
 
@@ -45,14 +48,12 @@ async def get_all_expenses(user_id: uuid.UUID, db: AsyncSession = Depends(get_db
 
      return response
 
-#user id should be passed here to know which user is giving prompt and uuid value should be assigned to request_id after sending request to LLM
 @router.post("/extract_from_text/{user_id}")
-async def extract_expense(request: ExtractRequest, user_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> BatchResponse:
-    # take the raw_text from the request object
-    # and pass it to client.extract_expense()
- 
+@limiter.limit(settings.extract_limit)
+async def extract_expense(request: Request, payload: ExtractRequest, user_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> BatchResponse:
+    
     request_id= uuid.uuid4()
-    raw_input= request.raw_text
+    raw_input= payload.raw_text
     try:
 
         llm_response= await client.extract_expense(raw_input)
@@ -86,7 +87,8 @@ async def extract_expense(request: ExtractRequest, user_id: uuid.UUID, db: Async
     return batch_response
 
 @router.post("/extract_from_image/{user_id}")
-async def extract_expense_from_image(user_id: uuid.UUID, file: UploadFile = File(...),  db: AsyncSession = Depends(get_db)) -> BatchResponse :
+@limiter.limit(settings.extract_limit)
+async def extract_expense_from_image(request: Request, user_id: uuid.UUID, file: UploadFile = File(...),  db: AsyncSession = Depends(get_db)) -> BatchResponse :
 
     content = await file.read()
     # Validation 1: check file.content_type is in ALLOWED_MIME_TYPES
@@ -125,7 +127,8 @@ async def extract_expense_from_image(user_id: uuid.UUID, file: UploadFile = File
     return batch_response
 
 @router.post("/extract_from_audio/{user_id}")
-async def extract_expense_from_audio(user_id: uuid.UUID, file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> BatchResponse :
+@limiter.limit(settings.extract_limit)
+async def extract_expense_from_audio(request: Request, user_id: uuid.UUID, file: UploadFile = File(...), db: AsyncSession = Depends(get_db)) -> BatchResponse :
 
     if file.content_type not in ALLOWED_MIME_TYPES_AUDIO:
             raise HTTPException(status_code=400, detail="Unsupported format. Supported formats are mp3, wav, ogg, m4a.")

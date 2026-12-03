@@ -80,7 +80,7 @@ def build_prompt(input_type: str = "text") -> str:
          "expenses": [{{"amount": 3000.00, "currency": "PKR",
          "category": "Fuel", "vendor": null,
          "date": "{yesterday}", "description": "Petrol refill",
-         "confidence": 0.88, "needs_review": false,
+         "confidence": 0.88, "needs_review": true,
          "raw_input": "kal petrol dala 3 hazaar ka"}}]
          }}
 
@@ -89,7 +89,7 @@ def build_prompt(input_type: str = "text") -> str:
          "expenses": [{{"amount": 4500.00, "currency": "PKR",
          "category": "Utilities", "vendor": null,
          "date": "{today}", "description": "Electricity bill payment",
-         "confidence": 0.85, "needs_review": false,
+         "confidence": 0.85, "needs_review": true,
          "raw_input": "electric bill pay kiya 4500"}}]
          }}
 
@@ -132,14 +132,14 @@ def build_prompt(input_type: str = "text") -> str:
             "amount": 600.00, "currency": "PKR",
             "category": "Food & Dining", "vendor": null,
             "date": "{today}", "description": "Food expense",
-            "confidence": 0.90, "needs_review": false,
+            "confidence": 0.90, "needs_review": true,
             "raw_input": "Aj meine 200 rupee dost ko diye, 600 ka khana khaya, 500 gari ka karaya diya"
           }},
           {{
             "amount": 500.00, "currency": "PKR",
             "category": "Transport", "vendor": null,
             "date": "{today}", "description": "Vehicle fare",
-            "confidence": 0.86, "needs_review": false,
+            "confidence": 0.86, "needs_review": true,
             "raw_input": "Aj meine 200 rupee dost ko diye, 600 ka khana khaya, 500 gari ka karaya diya"
           }}
          ]
@@ -152,14 +152,14 @@ def build_prompt(input_type: str = "text") -> str:
             "amount": 1200.00, "currency": "PKR",
             "category": "Grocery", "vendor": null,
             "date": "{today}", "description": "Vegetables",
-            "confidence": 0.88, "needs_review": false,
+            "confidence": 0.88, "needs_review": true,
             "raw_input": "sabzi 1200 aj aur bijli ka bill 8500 kal"
           }},
           {{
             "amount": 8500.00, "currency": "PKR",
             "category": "Utilities", "vendor": null,
             "date": "{yesterday}", "description": "Electricity bill",
-            "confidence": 0.90, "needs_review": false,
+            "confidence": 0.90, "needs_review": true,
             "raw_input": "sabzi 1200 aj aur bijli ka bill 8500 kal"
           }}
          ]
@@ -179,7 +179,7 @@ def build_prompt(input_type: str = "text") -> str:
             "amount": 300.00, "currency": "PKR",
             "category": "Food & Dining", "vendor": null,
             "date": "{today}", "description": "Tea",
-            "confidence": 0.80, "needs_review": false,
+            "confidence": 0.80, "needs_review": true,
             "raw_input": "Imtiaz se 1500 ka saman liya aur 300 ki chai pi"
           }}
          ]
