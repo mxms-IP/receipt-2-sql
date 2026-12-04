@@ -29,8 +29,6 @@ settings = get_settings()
 client= GeminiClient()
 whisper = WhisperClient()
 
-user_id= "a83fa17a-8092-4054-9c9d-ff15648144e9"
-
 ALLOWED_MIME_TYPES_IMAGES = {
     "image/jpeg", "image/jpg", "image/png", "image/webp",
 }
@@ -132,7 +130,7 @@ async def extract_expense_from_audio(request: Request, user_id: uuid.UUID, file:
 
     if file.content_type not in ALLOWED_MIME_TYPES_AUDIO:
             raise HTTPException(status_code=400, detail="Unsupported format. Supported formats are mp3, wav, ogg, m4a.")
-        
+    
 
     contents= await file.read() #gets bytes
     with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp:

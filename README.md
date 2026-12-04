@@ -3,7 +3,8 @@
 A multimodal AI expense tracker. Send it a line of text, a photo of a receipt,
 or a voice note, and it returns a structured, validated expense record and
 stores it in Postgres. Built for Pakistani users: it understands English, Urdu,
-and Roman Urdu, and defaults to PKR.
+and Roman Urdu, and defaults to PKR. 
+It also provides summary and analytics of your expenditure
 
 ## What it does
 
