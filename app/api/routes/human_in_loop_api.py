@@ -20,16 +20,17 @@ async def needs_reviews(user_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
 
     return response
 
-@review_router.put("/expenses/{id}/update/{user_id}")
-async def update(user_id: uuid.UUID, id: uuid.UUID , request: UpdateRequest, db: AsyncSession = Depends(get_db)):
 
-    db_expense= ExpenseRepository(db)
-    updated_response= await db_expense.update(id,user_id, request)
+# @review_router.put("/expenses/{id}/update/{user_id}")
+# async def update(user_id: uuid.UUID, id: uuid.UUID , request: UpdateRequest, db: AsyncSession = Depends(get_db)):
 
-    if updated_response is None:
-        raise HTTPException(status_code=404, detail="This id does not exist for this user")
+#     db_expense= ExpenseRepository(db)
+#     updated_response= await db_expense.update(id,user_id, request)
 
-    return {"status": "approved", "response": updated_response}
+#     if updated_response is None:
+#         raise HTTPException(status_code=404, detail="This id does not exist for this user")
+
+#     return {"status": "approved", "response": updated_response}
 
 
 @review_router.patch("/expenses/{id}/approve/{user_id}")

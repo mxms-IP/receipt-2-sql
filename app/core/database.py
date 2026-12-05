@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, DateTime, String, Boolean, Float, Numeric, Date, func
+from sqlalchemy import CheckConstraint, Column, DateTime, Index, String, Boolean, Float, Numeric, Date, func
 from sqlalchemy.orm import DeclarativeBase
 from datetime import datetime, timezone
 from sqlalchemy.dialects.postgresql import UUID
@@ -26,9 +26,9 @@ class ExpenseDB(Base):
     __tablename__ = "expenses"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id= Column(UUID(as_uuid=True),nullable=True)
-    request_id= Column(UUID(as_uuid=True),nullable=True)
-    amount = Column(Numeric(12,2))
+    user_id= Column(UUID(as_uuid=True))
+    request_id= Column(UUID(as_uuid=True))
+    amount = Column(Numeric(12,2), nullable= False)
     currency = Column(String, default="PKR")
     category = Column(String)
     vendor = Column(String, nullable=True)
@@ -47,6 +47,11 @@ class ExpenseDB(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False
+    )
+
+    __table_args__ = (Index('ix_expenses_user_id_date', 'user_id', 'date'),)
+    __table_args__ = (
+        CheckConstraint("amount >= 0", name="check_amount_positive"),
     )
    
 
