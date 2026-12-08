@@ -49,9 +49,6 @@ class ExpenseDB(Base):
         nullable=False
     )
 
-    __table_args__ = (Index('ix_expenses_user_id_date', 'user_id', 'date'),)
-    __table_args__ = (
-        CheckConstraint("amount >= 0", name="check_amount_positive"),
-    )
-   
+    __table_args__ = (Index('ix_expenses_user_id_date', 'user_id', 'date'),CheckConstraint("amount > 0", name="check_amount_positive"))
+
 
