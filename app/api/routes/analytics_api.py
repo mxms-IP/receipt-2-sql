@@ -3,19 +3,31 @@
 
 
 import logging
+import uuid
 
 from fastapi import APIRouter, Depends, Request
 from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.dependencies import get_db
+from app.models.expense import ExpenseCategory
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.repositories.AnalyticsRepo import AnalyticsRepository
+
 
 settings= get_settings()
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/analytics", tags=["analytics"])
+analytics_router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
-@router.post("/filter_by_category/{category}")
+@analytics_router.post("/filter_by_category/{category}")
 @limiter.limit(settings.default_limit)
-async def filter_by_category(request: Request, ExpenseCategory category, db: AsyncSession = Depends(get_db)):
+async def filter_by_category(request: Request, user_id: uuid.UUID, category: ExpenseCategory, db: AsyncSession = Depends(get_db)):
+    
+    db_expense= AnalyticsRepository(db)
+    if category is None or user_id is None:
+        raise HTTPException(status_code=503, detail={"These fields cannot be empty"}) 
 
+    result= await db_expense.filter_rows_by_category(user_id,category)
 
+    return result

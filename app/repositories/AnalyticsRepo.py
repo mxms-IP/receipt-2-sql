@@ -3,6 +3,7 @@
 from decimal import Decimal
 import logging
 from typing import List
+import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, select
 
@@ -20,15 +21,13 @@ class AnalyticsRepository:
     def __init__(self, db: AsyncSession):
             self.db = db
 
-    async def filter_rows_by_category(self, user_id: str, category: ExpenseCategory)-> By_Category:
+    async def filter_rows_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> By_Category:
         #check if user id exits and category is not null
-
-        expenses= []
 
         stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
         response= await self.db.execute(stmt)
 
-        result= response.scalars().all()
+        result= response.all()
         total_spent = self.get_total_spent(result)
         vendors= self.get_vendors_list(result)
         currency= self.get_currency(result)
@@ -37,18 +36,18 @@ class AnalyticsRepository:
 
         return filtered_result
 
-    def get_total_spent(expenses: List) -> Decimal:
+    def get_total_spent(self, expenses: List) -> Decimal:
 
         total= sum(items.amount or 0 for items in expenses)
         return total
 
-    def get_vendors_list(expenses: List) -> List:
+    def get_vendors_list(self, expenses: List) -> List:
         vendors =[]
         for items in expenses:
-            vendors.append(items.vendors)
+            vendors.append(items.vendor)
         return vendors
     
-    def get_currency(expenses: List) -> List:
+    def get_currency(self, expenses: List) -> List:
             currency =[]
             for items in expenses:
                 currency.append(items.currency)

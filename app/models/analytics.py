@@ -13,6 +13,6 @@ class By_Category(BaseModel):
     user_id: uuid.UUID
     category: ExpenseCategory
     total_spent: Decimal
-    currency: Currency
-    vendors: list[str]
+    currency: list
+    vendors: list
     #date is optional here will be range in future
