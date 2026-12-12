@@ -26,8 +26,8 @@ class ExpenseDB(Base):
     __tablename__ = "expenses"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id= Column(UUID(as_uuid=True))
-    request_id= Column(UUID(as_uuid=True))
+    user_id= Column(UUID(as_uuid=True), nullable= False)
+    request_id= Column(UUID(as_uuid=True), nullable= False)
     amount = Column(Numeric(12,2), nullable= False)
     currency = Column(String, default="PKR")
     category = Column(String)
@@ -49,6 +49,6 @@ class ExpenseDB(Base):
         nullable=False
     )
 
-    __table_args__ = (Index('ix_expenses_user_id_date', 'user_id', 'date'),CheckConstraint("amount > 0", name="check_amount_positive"))
+    __table_args__ = (Index('ix_expenses_user_id_date', 'user_id', 'date'), CheckConstraint("amount > 0", name="check_amount_positive"))
 
 

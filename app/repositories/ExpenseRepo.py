@@ -85,7 +85,7 @@ class ExpenseRepository:
                         amount=expense.amount,
                         currency=expense.currency,
                         category=expense.category,
-                        vendor=expense.vendor,
+                        vendor=expense.vendor.lower(),
                         date=expense.date,
                         description=expense.description,
                         needs_review=False

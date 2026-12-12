@@ -1,33 +1,19 @@
--- seed_scratch.sql
--- Run ONLY against your scratch copy (ExpenseDB_copy). It creates its own table,
--- expenses_scratch, and never touches "expenses".
+-- seed_expenses.sql
+-- Feeds your REAL ORM table, "expenses" (not a scratch table).
+-- Run against your disposable TEST database only:
+--   psql -d ExpenseDB_copy -f seed_expenses.sql
 --
---   psql -d ExpenseDB_copy -f seed_scratch.sql
+-- It does NOT drop or create the table (Alembic owns it) -- it only INSERTs.
+-- Every row supplies its own id via gen_random_uuid(), because expenses.id
+-- has no database-side default (the ORM generates ids in Python, not the DB).
 --
 -- Part A: ~25 hand-written rows with KNOWN totals (see EXPECTED at the bottom).
 -- Part B: bulk rows generated from realistic templates (for EXPLAIN / index tests).
--- Bulk size: change the number on the \set line below.
+-- Bulk size: change the number on the \set line below (set to 0 for oracle only).
 
 \set n 200000
 
-DROP TABLE IF EXISTS expenses_scratch;
-CREATE TABLE expenses_scratch (
-    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id      uuid,
-    request_id   uuid,
-    amount       numeric(12,2),
-    currency     varchar,
-    category     varchar,
-    vendor       varchar,
-    date         date,
-    description  varchar,
-    confidence   double precision,
-    raw_input    varchar,
-    needs_review boolean,
-    created_at   timestamptz NOT NULL DEFAULT now(),
-    updated_at   timestamptz NOT NULL DEFAULT now()
-);
--- NOTE: no index on purpose, so you can EXPLAIN before and after adding one.
+
 
 -- =====================================================================
 -- PART A: hand-written rows. Two test users + one legacy row.
@@ -36,42 +22,42 @@ CREATE TABLE expenses_scratch (
 -- needs_review follows YOUR validator: true when vendor is NULL,
 -- category is 'Other', or confidence < 0.70.
 -- =====================================================================
-INSERT INTO expenses_scratch
-  (user_id, request_id, amount, currency, category, vendor, date, description, confidence, raw_input, needs_review)
+INSERT INTO expenses
+  (id, user_id, request_id, amount, currency, category, vendor, date, description, confidence, raw_input, needs_review)
 VALUES
 -- ---- user A, November 2026 (PKR) ----
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 45000, 'PKR', 'Rent',              NULL,                    '2026-11-01', 'House rent',            0.90, 'ghar ka kiraya 45000 diya',                       true),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  450, 'PKR', 'Food & Dining',      'Student Biryani',       '2026-11-02', 'Lunch at Student Biryani', 0.92, 'spent 450 on lunch at Student Biryani',        false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 3000, 'PKR', 'Fuel',              NULL,                    '2026-11-03', 'Petrol refill',         0.88, 'kal petrol dala 3 hazaar ka',                     true),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 4200, 'PKR', 'Grocery',           'Imtiaz',                '2026-11-05', 'Groceries from Imtiaz', 0.89, 'Imtiaz se 4200 ka saman liya',                    false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 8500, 'PKR', 'Utilities',         NULL,                    '2026-11-07', 'Electricity bill',      0.90, 'bijli ka bill 8500',                              true),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  600, 'PKR', 'Food & Dining',     'student biryani',       '2026-11-08', 'Lunch',                 0.90, 'student biryani mein 600 ka khana',               false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  650, 'PKR', 'Transport',         'Uber',                  '2026-11-10', 'Ride to office',        0.86, 'uber 650 office tak',                             false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 1200, 'PKR', 'Mobile & Internet', 'Jazz',                  '2026-11-12', 'Mobile load',           0.89, 'Jazz load 1200',                                  false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  200, 'PKR', 'Other',             NULL,                    '2026-11-14', 'Gave money to friend',  0.62, 'dost ko 200 rupay diye',                          true),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 1800, 'PKR', 'Grocery',           'Imtiaz Super Market',   '2026-11-15', 'Groceries',             0.88, 'Imtiaz Super Market se 1800 ka saman',            false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  780, 'PKR', 'Healthcare',        NULL,                    '2026-11-18', 'Medicine',              0.85, 'dawai li 780 ki',                                 true),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  120, 'PKR', 'Food & Dining',     NULL,                    '2026-11-20', 'Tea',                   0.80, 'chai 120',                                        true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 45000, 'PKR', 'Rent',              NULL,                    '2026-11-01', 'House rent',            0.90, 'ghar ka kiraya 45000 diya',                       true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  450, 'PKR', 'Food & Dining',      'Student Biryani',       '2026-11-02', 'Lunch at Student Biryani', 0.92, 'spent 450 on lunch at Student Biryani',        false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 3000, 'PKR', 'Fuel',              NULL,                    '2026-11-03', 'Petrol refill',         0.88, 'kal petrol dala 3 hazaar ka',                     true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 4200, 'PKR', 'Grocery',           'Imtiaz',                '2026-11-05', 'Groceries from Imtiaz', 0.89, 'Imtiaz se 4200 ka saman liya',                    false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 8500, 'PKR', 'Utilities',         NULL,                    '2026-11-07', 'Electricity bill',      0.90, 'bijli ka bill 8500',                              true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  600, 'PKR', 'Food & Dining',     'student biryani',       '2026-11-08', 'Lunch',                 0.90, 'student biryani mein 600 ka khana',               false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  650, 'PKR', 'Transport',         'Uber',                  '2026-11-10', 'Ride to office',        0.86, 'uber 650 office tak',                             false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 1200, 'PKR', 'Mobile & Internet', 'Jazz',                  '2026-11-12', 'Mobile load',           0.89, 'Jazz load 1200',                                  false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  200, 'PKR', 'Other',             NULL,                    '2026-11-14', 'Gave money to friend',  0.62, 'dost ko 200 rupay diye',                          true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 1800, 'PKR', 'Grocery',           'Imtiaz Super Market',   '2026-11-15', 'Groceries',             0.88, 'Imtiaz Super Market se 1800 ka saman',            false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  780, 'PKR', 'Healthcare',        NULL,                    '2026-11-18', 'Medicine',              0.85, 'dawai li 780 ki',                                 true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  120, 'PKR', 'Food & Dining',     NULL,                    '2026-11-20', 'Tea',                   0.80, 'chai 120',                                        true),
 -- one input, two expenses, same request_id
-('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001',  600, 'PKR', 'Food & Dining', NULL, '2026-11-21', 'Food expense',  0.90, 'Aj meine 600 ka khana khaya, 500 gari ka karaya diya', true),
-('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001',  500, 'PKR', 'Transport',     NULL, '2026-11-21', 'Vehicle fare',  0.86, 'Aj meine 600 ka khana khaya, 500 gari ka karaya diya', true),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 1500, 'PKR', 'Entertainment',     'Netflix',               '2026-11-22', 'Netflix subscription',  0.88, 'Netflix 1500',                                    false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001',  600, 'PKR', 'Food & Dining', NULL, '2026-11-21', 'Food expense',  0.90, 'Aj meine 600 ka khana khaya, 500 gari ka karaya diya', true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001',  500, 'PKR', 'Transport',     NULL, '2026-11-21', 'Vehicle fare',  0.86, 'Aj meine 600 ka khana khaya, 500 gari ka karaya diya', true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 1500, 'PKR', 'Entertainment',     'Netflix',               '2026-11-22', 'Netflix subscription',  0.88, 'Netflix 1500',                                    false),
 -- big outlier, for top-N
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 185000, 'PKR', 'Education',       'Dell',                  '2026-11-25', 'Laptop for studies',    0.75, 'laptop liya 185000 ka Dell ka',                   false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  900, 'PKR', 'Food & Dining',     'KFC',                   '2026-11-30', 'Zinger meal at KFC',    0.91, 'KFC se 900 ka zinger meal',                       false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 185000, 'PKR', 'Education',       'Dell',                  '2026-11-25', 'Laptop for studies',    0.75, 'laptop liya 185000 ka Dell ka',                   false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  900, 'PKR', 'Food & Dining',     'KFC',                   '2026-11-30', 'Zinger meal at KFC',    0.91, 'KFC se 900 ka zinger meal',                       false),
 -- ---- user A, outside November ----
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  350, 'PKR', 'Food & Dining',     NULL,                    '2026-12-01', 'Lunch',                 0.80, 'lunch 350',                                       true),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 3500, 'PKR', 'Fuel',              'Shell',                 '2026-12-02', 'Petrol refill at Shell',0.90, 'Shell se 3500 ka petrol',                         false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),  500, 'PKR', 'Food & Dining',     'KFC',                   '2026-10-31', 'KFC',                   0.90, 'KFC 500',                                         false),
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 9200, 'PKR', 'Utilities',         NULL,                    '2026-10-15', 'Electricity bill',      0.90, 'bijli ka bill 9200',                              true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  350, 'PKR', 'Food & Dining',     NULL,                    '2026-12-01', 'Lunch',                 0.80, 'lunch 350',                                       true),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 3500, 'PKR', 'Fuel',              'Shell',                 '2026-12-02', 'Petrol refill at Shell',0.90, 'Shell se 3500 ka petrol',                         false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),  500, 'PKR', 'Food & Dining',     'KFC',                   '2026-10-31', 'KFC',                   0.90, 'KFC 500',                                         false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(), 9200, 'PKR', 'Utilities',         NULL,                    '2026-10-15', 'Electricity bill',      0.90, 'bijli ka bill 9200',                              true),
 -- ---- user A, a different currency: must NEVER be added to PKR totals ----
-('11111111-1111-1111-1111-111111111111', gen_random_uuid(),   20, 'USD', 'Entertainment',     'ChatGPT',               '2026-11-16', 'ChatGPT subscription',  0.88, 'paid 20 dollars for ChatGPT subscription',        false),
+(gen_random_uuid(), '11111111-1111-1111-1111-111111111111', gen_random_uuid(),   20, 'USD', 'Entertainment',     'ChatGPT',               '2026-11-16', 'ChatGPT subscription',  0.88, 'paid 20 dollars for ChatGPT subscription',        false),
 -- ---- user B (must never show up in A's results) ----
-('22222222-2222-2222-2222-222222222222', gen_random_uuid(),  500, 'PKR', 'Food & Dining',     'Cafe',                  '2026-11-03', 'Cafe',                  0.90, 'cafe mein 500 diye',                              false),
-('22222222-2222-2222-2222-222222222222', gen_random_uuid(),  100, 'PKR', 'Other',             NULL,                    '2026-11-05', 'Unclear expense',       0.40, 'something something maybe 100',                   true),
-('22222222-2222-2222-2222-222222222222', gen_random_uuid(), 2000, 'PKR', 'Grocery',           'Imtiaz',                '2026-11-10', 'Groceries from Imtiaz', 0.89, 'Imtiaz se 2000 ka saman',                         false),
+(gen_random_uuid(), '22222222-2222-2222-2222-222222222222', gen_random_uuid(),  500, 'PKR', 'Food & Dining',     'Cafe',                  '2026-11-03', 'Cafe',                  0.90, 'cafe mein 500 diye',                              false),
+(gen_random_uuid(), '22222222-2222-2222-2222-222222222222', gen_random_uuid(),  100, 'PKR', 'Other',             NULL,                    '2026-11-05', 'Unclear expense',       0.40, 'something something maybe 100',                   true),
+(gen_random_uuid(), '22222222-2222-2222-2222-222222222222', gen_random_uuid(), 2000, 'PKR', 'Grocery',           'Imtiaz',                '2026-11-10', 'Groceries from Imtiaz', 0.89, 'Imtiaz se 2000 ka saman',                         false),
 -- ---- legacy row: saved before user_id existed ----
-(NULL,                                   gen_random_uuid(),  300, 'PKR', 'Food & Dining',     NULL,                    '2026-11-04', 'Lunch',                 0.80, 'lunch 300',                                       true);
+(gen_random_uuid(), NULL,                                   gen_random_uuid(),  300, 'PKR', 'Food & Dining',     NULL,                    '2026-11-04', 'Lunch',                 0.80, 'lunch 300',                                       true);
 
 -- =====================================================================
 -- PART B: bulk rows from realistic templates.
@@ -155,9 +141,10 @@ WITH p AS (
          d.r_var, d.r_conf
   FROM draws d JOIN tpl t ON d.r >= t.lo AND d.r < t.hi
 )
-INSERT INTO expenses_scratch
-  (user_id, request_id, amount, currency, category, vendor, date, description, confidence, raw_input, needs_review, created_at, updated_at)
-SELECT md5('user' || (n % 2000))::uuid,
+INSERT INTO expenses
+  (id, user_id, request_id, amount, currency, category, vendor, date, description, confidence, raw_input, needs_review, created_at, updated_at)
+SELECT gen_random_uuid(),
+       md5('user' || (n % 2000))::uuid,
        gen_random_uuid(),
        amt, currency, category, vendor, dt, description, conf,
        replace(raw_fmt, '{amt}', amt::bigint::text),
@@ -166,24 +153,24 @@ SELECT md5('user' || (n % 2000))::uuid,
        LEAST(now(), dt::timestamp + make_interval(hours => 7 + floor(r_var * 16)::int, mins => floor(r_conf * 60)::int))
 FROM p;
 
-ANALYZE expenses_scratch;
+ANALYZE expenses;
 
 -- =====================================================================
 -- QUICK LOOK (read these to sanity-check the data)
 -- =====================================================================
 \echo
 \echo '--- rows, users, date range ---'
-SELECT count(*) AS rows, count(DISTINCT user_id) AS users, min(date), max(date) FROM expenses_scratch;
+SELECT count(*) AS rows, count(DISTINCT user_id) AS users, min(date), max(date) FROM expenses;
 
 \echo '--- how many rows are flagged needs_review (your validator rule) ---'
 SELECT needs_review, count(*), round(100.0 * count(*) / sum(count(*)) OVER (), 1) AS pct
-FROM expenses_scratch GROUP BY needs_review ORDER BY needs_review;
+FROM expenses GROUP BY needs_review ORDER BY needs_review;
 
 \echo '--- currency mix ---'
-SELECT currency, count(*) FROM expenses_scratch GROUP BY currency ORDER BY 2 DESC;
+SELECT currency, count(*) FROM expenses GROUP BY currency ORDER BY 2 DESC;
 
 \echo '--- same vendor, different spelling (bulk) ---'
-SELECT vendor, count(*) FROM expenses_scratch WHERE lower(vendor) LIKE '%imtiaz%' GROUP BY vendor ORDER BY 2 DESC;
+SELECT vendor, count(*) FROM expenses WHERE lower(vendor) LIKE '%imtiaz%' GROUP BY vendor ORDER BY 2 DESC;
 
 -- =====================================================================
 -- EXPECTED for user A (11111111-...), PKR only, 2026-11-01 .. 2026-11-30

@@ -13,3 +13,4 @@ venv/
 # Env and secrets
 .env
 
+data\seed_scratch.sql

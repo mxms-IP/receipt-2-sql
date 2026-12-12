@@ -37,6 +37,13 @@ class ApproveRequest(BaseModel):
     date: Optional[DateType] = None
     needs_review: Optional[bool] = None
 
+    @field_validator("amount")
+    @classmethod
+    def reject_null(cls, v: Optional[Decimal]) -> Decimal:
+        if v is None:
+            raise ValueError("amount cannot be null")
+        return v
+
     @field_validator("date")
     @classmethod
     def date_cannot_be_future(cls, v: DateType) -> DateType:
