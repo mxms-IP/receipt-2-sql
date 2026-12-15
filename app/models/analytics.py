@@ -12,7 +12,7 @@ from app.models.expense import Currency, ExpenseCategory
 class By_Category(BaseModel):
     user_id: uuid.UUID
     category: ExpenseCategory
-    total_spent: Decimal
+    total_spent: dict
     currency: list
     vendors: list
     #date is optional here will be range in future
