@@ -132,6 +132,15 @@ class ExpenseRepository:
         expense_response = ExpenseResponse.model_validate(row)
         return expense_response
 
+    async def check_user_exists(self,user_id: uuid.UUID):
+
+        stmt = select(ExpenseDB).where(ExpenseDB.user_id == user_id)
+        response= await self.db.execute(stmt)
+        row = response.scalars().first() 
+        if row is None:
+            return False
+
+        return True
 
 
     # first in update 

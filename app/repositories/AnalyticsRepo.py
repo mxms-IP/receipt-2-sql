@@ -22,21 +22,6 @@ class AnalyticsRepository:
     def __init__(self, db: AsyncSession):
             self.db = db
 
-    async def filter_rows_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> By_Category:
-        #check if user id exits and category is not null
-
-        stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
-        response= await self.db.execute(stmt)
-
-        result= response.all()
-        total_spent = self.get_total_spent(result)
-        vendors= self.get_vendors_list(result)
-        currency= list(total_spent.keys())
-
-        filtered_result= By_Category(user_id= user_id, category=category, total_spent=total_spent, currency= currency, vendors=vendors)
-
-        return filtered_result
-
     def get_total_spent(self, rows) -> dict:
 
         total_dict: defaultdict[str, Decimal] = defaultdict(lambda: Decimal("0"))
@@ -66,5 +51,24 @@ class AnalyticsRepository:
             return None
         cleaned = " ".join(raw_vendor.strip().split())
         return cleaned.title() if cleaned else None
+    
+    async def filter_rows_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> By_Category:
+
+        if category is None or not ExpenseResponse.check_user_exists(user_id):
+            raise ValueError("Invalid user_id or category")
+             
+        stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
+        response= await self.db.execute(stmt)
+
+        result= response.all()
+        total_spent = self.get_total_spent(result)
+        vendors= self.get_vendors_list(result)
+        currency= list(total_spent.keys())
+
+        filtered_result= By_Category(user_id= user_id, category=category, total_spent=total_spent, currency= currency, vendors=vendors)
+
+        return filtered_result
+
+    
              
              
