@@ -24,4 +24,9 @@ class Total_Amount_By_Category(BaseModel):
     user_id: uuid.UUID
     category: ExpenseCategory
     total_spent: dict
-        
+
+class Total_Amount_By_Date(BaseModel):
+    user_id: uuid.UUID
+    start_date: Optional[DateType]
+    end_date: Optional[DateType]
+    total_spent: dict

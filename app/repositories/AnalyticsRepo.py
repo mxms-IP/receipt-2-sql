@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, null, select
 from datetime import date as DateType
 from app.core.database import ExpenseDB
-from app.models.analytics import FilterResponse, Total_Amount_By_Category
+from app.models.analytics import FilterResponse, Total_Amount_By_Category, Total_Amount_By_Date
 from app.models.expense import ExpenseCategory
 from app.models.response import ExpenseResponse
 
@@ -63,21 +63,6 @@ class AnalyticsRepository:
         cleaned = " ".join(raw_vendor.strip().split())
         return cleaned.title() if cleaned else None
     
-    async def total_spent_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> Total_Amount_By_Category:
-    
-            if category is None or not await self.check_user_exists(user_id):
-                raise HTTPException(status_code=422, detail="Invalid user_id or category")
-                 
-            stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.currency).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
-            response= await self.db.execute(stmt)
-    
-            result= response.all()
-            total_spent = self.get_total_spent(result)
-            currency= list(total_spent.keys())
-    
-            filtered_result= Total_Amount_By_Category(user_id= user_id, category=category, total_spent=total_spent)
-    
-            return filtered_result
 
     async def filter_rows_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> List:
 
@@ -114,6 +99,43 @@ class AnalyticsRepository:
                 results.append(expense)
                         
             return results
+
+    async def total_spent_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> Total_Amount_By_Category:
+    
+            if category is None or not await self.check_user_exists(user_id):
+                raise HTTPException(status_code=422, detail="Invalid user_id or category")
+                 
+            stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.currency).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
+            response= await self.db.execute(stmt)
+    
+            result= response.all()
+            total_spent = self.get_total_spent(result)
+            currency= list(total_spent.keys())
+    
+            filtered_result= Total_Amount_By_Category(user_id= user_id, category=category, total_spent=total_spent)
+    
+            return filtered_result
+
+    async def total_spent_by_date(self, user_id: uuid.UUID, start_date: DateType, end_date: DateType)-> Total_Amount_By_Date:
+        
+                if start_date is None and end_date is None or not await self.check_user_exists(user_id):
+                    raise HTTPException(status_code=422, detail="Invalid user_id or date range")
+                     
+                stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.currency).where(ExpenseDB.user_id == user_id)
+                if start_date is not None:
+                    stmt = stmt.where(ExpenseDB.date >= start_date)
+
+                if end_date is not None:
+                    stmt = stmt.where(ExpenseDB.date <= end_date)
+                response= await self.db.execute(stmt)
+        
+                result= response.all()
+                total_spent = self.get_total_spent(result)
+                currency= list(total_spent.keys())
+        
+                filtered_result= Total_Amount_By_Date(user_id= user_id, start_date=start_date, end_date= end_date, total_spent=total_spent)
+        
+                return filtered_result
 
     
              
