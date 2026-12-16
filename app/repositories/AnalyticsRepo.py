@@ -41,6 +41,12 @@ class AnalyticsRepository:
              total_dict[curr] += Decimal(str(row.amount or 0))
         return total_dict
 
+    def get_total_review_status(self, rows) -> dict:
+        total_dict: defaultdict[str, int] = defaultdict(int)
+        for row in rows:
+            total_dict[row.needs_review] += 1
+        return total_dict
+
     def get_vendors_list(self, rows: List) -> List:
         vendors_dict: defaultdict[str, int] = defaultdict(int)
     
@@ -71,13 +77,13 @@ class AnalyticsRepository:
 
             results= []
                  
-            stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
+            stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date, ExpenseDB.needs_review).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
             response= await self.db.execute(stmt)
     
             filtered_result= response.all()
 
             for row in filtered_result:
-                expense= FilterResponse(user_id= row.user_id, id= row.id, category= row.category, amount= row.amount, currency= row.currency, vendors=row.vendor, description=row.description, date= row.date)
+                expense= FilterResponse(user_id= row.user_id, id= row.id, category= row.category, amount= row.amount, currency= row.currency, vendors=row.vendor, description=row.description, date= row.date, needs_review= row.needs_review)
                 results.append(expense)
                 
             return results
@@ -89,13 +95,13 @@ class AnalyticsRepository:
                         raise HTTPException(status_code=422, detail="Invalid user_id or date")
         
             results= []
-            stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date).where(ExpenseDB.user_id == user_id, ExpenseDB.date == date)
+            stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date, ExpenseDB.needs_review).where(ExpenseDB.user_id == user_id, ExpenseDB.date == date)
             response= await self.db.execute(stmt)
             
             filtered_result= response.all()
         
             for row in filtered_result:
-                expense= FilterResponse(user_id= row.user_id, id= row.id, category= row.category, amount= row.amount, currency= row.currency, vendors=row.vendor, description=row.description, date= row.date)
+                expense= FilterResponse(user_id= row.user_id, id= row.id, category= row.category, amount= row.amount, currency= row.currency, vendors=row.vendor, description=row.description, date= row.date, needs_review= row.needs_review)
                 results.append(expense)
                         
             return results
@@ -105,14 +111,15 @@ class AnalyticsRepository:
             if category is None or not await self.check_user_exists(user_id):
                 raise HTTPException(status_code=422, detail="Invalid user_id or category")
                  
-            stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.currency).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
+            stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.currency, ExpenseDB.needs_review).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
             response= await self.db.execute(stmt)
     
             result= response.all()
             total_spent = self.get_total_spent(result)
-            currency= list(total_spent.keys())
+            total_reviews= self.get_total_review_status(result)
+          
     
-            filtered_result= Total_Amount_By_Category(user_id= user_id, category=category, total_spent=total_spent)
+            filtered_result= Total_Amount_By_Category(user_id= user_id, category=category, total_spent=total_spent, needs_review=total_reviews)
     
             return filtered_result
 
@@ -121,7 +128,7 @@ class AnalyticsRepository:
                 if start_date is None and end_date is None or not await self.check_user_exists(user_id):
                     raise HTTPException(status_code=422, detail="Invalid user_id or date range")
                      
-                stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.currency).where(ExpenseDB.user_id == user_id)
+                stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.currency, ExpenseDB.needs_review).where(ExpenseDB.user_id == user_id)
                 if start_date is not None:
                     stmt = stmt.where(ExpenseDB.date >= start_date)
 
@@ -131,11 +138,36 @@ class AnalyticsRepository:
         
                 result= response.all()
                 total_spent = self.get_total_spent(result)
-                currency= list(total_spent.keys())
+                total_reviews= self.get_total_review_status(result)
+                          
         
-                filtered_result= Total_Amount_By_Date(user_id= user_id, start_date=start_date, end_date= end_date, total_spent=total_spent)
+                filtered_result= Total_Amount_By_Date(user_id= user_id, start_date=start_date, end_date= end_date, total_spent=total_spent, needs_review=total_reviews)
         
                 return filtered_result
+
+
+    async def filter_by_range(self, user_id: uuid.UUID, start_date: DateType, end_date: DateType)-> FilterResponse:
+        
+                if start_date is None and end_date is None or not await self.check_user_exists(user_id):
+                    raise HTTPException(status_code=422, detail="Invalid user_id or date range")
+                     
+                stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date, ExpenseDB.needs_review).where(ExpenseDB.user_id == user_id)
+                            
+                if start_date is not None:
+                    stmt = stmt.where(ExpenseDB.date >= start_date)
+
+                if end_date is not None:
+                    stmt = stmt.where(ExpenseDB.date <= end_date)
+                response= await self.db.execute(stmt)
+                filtered_result= response.all()
+
+                results=[]
+
+                for row in filtered_result:
+                    expense= FilterResponse(user_id= row.user_id, id= row.id, category= row.category, amount= row.amount, currency= row.currency, vendors=row.vendor, description=row.description, date= row.date, needs_review= row.needs_review)
+                    results.append(expense)
+                            
+                return results
 
     
              
