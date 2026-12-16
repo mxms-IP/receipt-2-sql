@@ -2,14 +2,15 @@
 
 from collections import defaultdict
 from decimal import Decimal
+from fastapi import HTTPException
 import logging
 from typing import List
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, null, select
-
+from datetime import date as DateType
 from app.core.database import ExpenseDB
-from app.models.analytics import By_Category
+from app.models.analytics import FilterResponse, Total_Amount_By_Category
 from app.models.expense import ExpenseCategory
 from app.models.response import ExpenseResponse
 
@@ -22,6 +23,16 @@ class AnalyticsRepository:
     def __init__(self, db: AsyncSession):
             self.db = db
 
+    async def check_user_exists(self,user_id: uuid.UUID):
+    
+            stmt = select(ExpenseDB).where(ExpenseDB.user_id == user_id)
+            response= await self.db.execute(stmt)
+            row = response.scalars().first() 
+            if row is None:
+                return False
+    
+            return True
+    
     def get_total_spent(self, rows) -> dict:
 
         total_dict: defaultdict[str, Decimal] = defaultdict(lambda: Decimal("0"))
@@ -52,22 +63,57 @@ class AnalyticsRepository:
         cleaned = " ".join(raw_vendor.strip().split())
         return cleaned.title() if cleaned else None
     
-    async def filter_rows_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> By_Category:
+    async def total_spent_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> Total_Amount_By_Category:
+    
+            if category is None or not await self.check_user_exists(user_id):
+                raise HTTPException(status_code=422, detail="Invalid user_id or category")
+                 
+            stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.currency).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
+            response= await self.db.execute(stmt)
+    
+            result= response.all()
+            total_spent = self.get_total_spent(result)
+            currency= list(total_spent.keys())
+    
+            filtered_result= Total_Amount_By_Category(user_id= user_id, category=category, total_spent=total_spent)
+    
+            return filtered_result
 
-        if category is None or not ExpenseResponse.check_user_exists(user_id):
-            raise ValueError("Invalid user_id or category")
-             
-        stmt= select(ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
-        response= await self.db.execute(stmt)
+    async def filter_rows_by_category(self, user_id: uuid.UUID, category: ExpenseCategory)-> List:
 
-        result= response.all()
-        total_spent = self.get_total_spent(result)
-        vendors= self.get_vendors_list(result)
-        currency= list(total_spent.keys())
+            if category is None or not await self.check_user_exists(user_id):
+                raise HTTPException(status_code=422, detail="Invalid user_id or category")
 
-        filtered_result= By_Category(user_id= user_id, category=category, total_spent=total_spent, currency= currency, vendors=vendors)
+            results= []
+                 
+            stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date).where(ExpenseDB.user_id == user_id, ExpenseDB.category == category)
+            response= await self.db.execute(stmt)
+    
+            filtered_result= response.all()
 
-        return filtered_result
+            for row in filtered_result:
+                expense= FilterResponse(user_id= row.user_id, id= row.id, category= row.category, amount= row.amount, currency= row.currency, vendors=row.vendor, description=row.description, date= row.date)
+                results.append(expense)
+                
+            return results
+    
+
+    async def filter_rows_by_date(self, user_id: uuid.UUID, date: DateType) -> List:
+    
+            if date is None or not await self.check_user_exists(user_id):
+                        raise HTTPException(status_code=422, detail="Invalid user_id or date")
+        
+            results= []
+            stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date).where(ExpenseDB.user_id == user_id, ExpenseDB.date == date)
+            response= await self.db.execute(stmt)
+            
+            filtered_result= response.all()
+        
+            for row in filtered_result:
+                expense= FilterResponse(user_id= row.user_id, id= row.id, category= row.category, amount= row.amount, currency= row.currency, vendors=row.vendor, description=row.description, date= row.date)
+                results.append(expense)
+                        
+            return results
 
     
              

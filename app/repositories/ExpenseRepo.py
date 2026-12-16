@@ -8,6 +8,7 @@ from app.models.expense import Expense
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.response import ExpenseResponse
 from app.models.requests import ApproveRequest, UpdateRequest
+from datetime import date as DateType
 
 logger = logging.getLogger(__name__)
 
@@ -132,15 +133,7 @@ class ExpenseRepository:
         expense_response = ExpenseResponse.model_validate(row)
         return expense_response
 
-    async def check_user_exists(self,user_id: uuid.UUID):
-
-        stmt = select(ExpenseDB).where(ExpenseDB.user_id == user_id)
-        response= await self.db.execute(stmt)
-        row = response.scalars().first() 
-        if row is None:
-            return False
-
-        return True
+   
 
 
     # first in update 
