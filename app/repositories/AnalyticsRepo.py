@@ -63,7 +63,27 @@ class AnalyticsRepository:
                 currency.append(items.currency)
             return currency
 
-    def clean_vendor(raw_vendor: str | None) -> str | None:
+    def get_categories(self, expenses: List) -> dict:
+        categories: defaultdict[tuple, Decimal] = defaultdict(lambda: Decimal("0"))
+
+        for row in expenses:
+           categories[(row.category, row.currency)] += Decimal(str(row.amount or 0))
+        return categories
+
+    def get_top_category(self, categories: dict) -> dict:
+
+        by_currency: defaultdict[str, dict] = defaultdict(dict)
+        for (category, currency), amount in categories.items():
+            by_currency[currency][category] = amount
+            
+  
+        top_category_per_currency: defaultdict[str, ExpenseCategory] = defaultdict(dict)
+        for currency, amount_per_category in by_currency.items():
+            top_category_per_currency[currency]= max(amount_per_category, key=amount_per_category.get, default= None)
+
+        return top_category_per_currency
+    
+    def clean_vendor(self, raw_vendor: str | None) -> str | None:
         if not raw_vendor:
             return None
         cleaned = " ".join(raw_vendor.strip().split())
@@ -87,6 +107,29 @@ class AnalyticsRepository:
                 results.append(expense)
                 
             return results
+
+    async def top_category(self, user_id: uuid.UUID, start_date: DateType, end_date: DateType):
+    
+                if not await self.check_user_exists(user_id):
+                    raise HTTPException(status_code=422, detail="User does not exist")
+    
+                results= []
+                     
+                stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date, ExpenseDB.needs_review).where(ExpenseDB.user_id == user_id)
+                if start_date is not None:
+                    stmt = stmt.where(ExpenseDB.date >= start_date)
+
+                if end_date is not None:
+                    stmt = stmt.where(ExpenseDB.date <= end_date)
+
+                response= await self.db.execute(stmt)
+                filtered_result= response.all()
+
+                category= self.get_categories(filtered_result)
+                print(category)
+                top_category= self.get_top_category(category)
+                    
+                return top_category
     
 
     async def filter_rows_by_date(self, user_id: uuid.UUID, date: DateType) -> List:
