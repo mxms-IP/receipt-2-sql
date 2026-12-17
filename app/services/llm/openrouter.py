@@ -4,7 +4,7 @@ import logging
 from pydantic import ValidationError
 
 from app.models.expense import Expense
-from app.services.llm.prompts import build_prompt
+from app.services.llm.extraction_prompts import build_prompt
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)

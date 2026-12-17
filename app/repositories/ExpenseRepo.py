@@ -8,7 +8,6 @@ from app.models.expense import Expense
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.response import ExpenseResponse
 from app.models.requests import ApproveRequest, UpdateRequest
-from datetime import date as DateType
 
 logger = logging.getLogger(__name__)
 

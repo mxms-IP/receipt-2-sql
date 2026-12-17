@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from decimal import Decimal
+from operator import itemgetter
 from fastapi import HTTPException
 import logging
 from typing import List
@@ -77,9 +78,9 @@ class AnalyticsRepository:
             by_currency[currency][category] = amount
             
   
-        top_category_per_currency: defaultdict[str, ExpenseCategory] = defaultdict(dict)
+        top_category_per_currency: defaultdict[str, dict] = defaultdict(dict)
         for currency, amount_per_category in by_currency.items():
-            top_category_per_currency[currency]= max(amount_per_category, key=amount_per_category.get, default= None)
+            top_category_per_currency[currency]= max(amount_per_category.items(), key=itemgetter(1), default= None)
 
         return top_category_per_currency
     
@@ -126,7 +127,6 @@ class AnalyticsRepository:
                 filtered_result= response.all()
 
                 category= self.get_categories(filtered_result)
-                print(category)
                 top_category= self.get_top_category(category)
                     
                 return top_category
@@ -136,6 +136,7 @@ class AnalyticsRepository:
     
             if date is None or not await self.check_user_exists(user_id):
                         raise HTTPException(status_code=422, detail="Invalid user_id or date")
+            
         
             results= []
             stmt= select(ExpenseDB.id, ExpenseDB.user_id, ExpenseDB.category, ExpenseDB.amount, ExpenseDB.vendor, ExpenseDB.currency, ExpenseDB.description, ExpenseDB.date, ExpenseDB.needs_review).where(ExpenseDB.user_id == user_id, ExpenseDB.date == date)
@@ -189,7 +190,7 @@ class AnalyticsRepository:
                 return filtered_result
 
 
-    async def filter_by_range(self, user_id: uuid.UUID, start_date: DateType, end_date: DateType)-> FilterResponse:
+    async def filter_by_range(self, user_id: uuid.UUID, start_date: DateType, end_date: DateType)-> list:
         
                 if start_date is None and end_date is None or not await self.check_user_exists(user_id):
                     raise HTTPException(status_code=422, detail="Invalid user_id or date range")
@@ -212,6 +213,23 @@ class AnalyticsRepository:
                             
                 return results
 
+    async def filter_review_needed_by_range(self, user_id: uuid.UUID, start_date: DateType, end_date: DateType)-> int:
+            
+                    if start_date is None and end_date is None or not await self.check_user_exists(user_id):
+                        raise HTTPException(status_code=422, detail="Invalid user_id or date range")
+                         
+                    stmt= select(func.count(ExpenseDB.id)).where(ExpenseDB.user_id == user_id, ExpenseDB.needs_review == True)
+                                
+                    if start_date is not None:
+                        stmt = stmt.where(ExpenseDB.date >= start_date)
+    
+                    if end_date is not None:
+                        stmt = stmt.where(ExpenseDB.date <= end_date)
+
+                    response= await self.db.execute(stmt)
+                    result= response.scalar_one()
+                                
+                    return result
     
              
              

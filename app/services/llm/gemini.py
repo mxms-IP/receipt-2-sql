@@ -8,8 +8,10 @@ from google import genai
 from google.genai import types
 import json
 import logging
+from app.models.analytics import SummaryInput, SummaryOutput
 from app.models.expense import Expense, ExpenseBatch
-from app.services.llm.prompts import build_prompt, build_structural_prompt
+from app.services.llm.extraction_prompts import build_prompt, build_structural_prompt
+from app.services.llm.analytics_prompt import build_prompt as build_analytics_prompt
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -22,14 +24,20 @@ class GeminiClient:
         self.client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
 
-    def _build_config(self, input_type: str = "text") -> types.GenerateContentConfig:
+    def _build_config(self, input_type: str) -> types.GenerateContentConfig:
 
-        return types.GenerateContentConfig(
-            response_mime_type="application/json", 
-            temperature=0,
-            max_output_tokens=1500,
-            system_instruction=build_prompt(input_type)
-        )
+        if input_type == "summarize":
+            return types.GenerateContentConfig(
+                        temperature=0,
+                        max_output_tokens=1500
+                    )
+        else: 
+            return types.GenerateContentConfig(
+                response_mime_type="application/json", 
+                temperature=0,
+                max_output_tokens=1500,
+                system_instruction=build_prompt(input_type)
+            )
 
     def _log_usage(self, response, ) -> None:
             usage = response.usage_metadata
@@ -156,4 +164,38 @@ class GeminiClient:
             logger.error(f"Exception occurred: {e}")
             raise ValueError("There was an error in response retrieval")
 
+    async def generate_summary(self, llm_input: SummaryInput) -> SummaryOutput:
+            
+            if not llm_input:
+                raise ValueError("The input is empty. Please enter something before making request")      
     
+            try:
+                prompt = build_analytics_prompt(llm_input)
+                if not prompt or (isinstance(prompt, str) and not prompt.strip()):
+                    raise ValueError("Analytics prompt is empty; cannot generate summary")
+    
+                config = self._build_config("summarize")
+                
+                response = await self.client.aio.models.generate_content(
+                                model=settings.PRIMARY_MODEL,
+                                contents= prompt,
+                                config=config
+                            )
+    
+                self._log_usage(response)
+                summary= SummaryOutput(period= f"{llm_input.start_date} to {llm_input.end_date}", summary_text= response.text, total_spent= llm_input.total_spent, top_category= llm_input.top_category, needs_review_count= llm_input.needs_review_count, flagged= False)
+              
+                return summary
+    
+            except ValidationError as e:
+                # log the error
+                # then raise a ValueError explaining pydantic validation failed
+                logger.error(f"Pydantic validation failed: {e}")
+                raise ValueError("Data failed to pass pydantic validation")
+            
+    
+            except Exception as e:
+                # log the error
+                # then raise a ValueError explaining the API call failed
+                logger.error(f"Exception occured: {e}")
+                raise ValueError("There was error in response retreival")
