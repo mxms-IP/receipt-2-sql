@@ -150,6 +150,8 @@ async def summarize(request: Request, user_id: uuid.UUID,start_date: Optional[Da
 
     try:
         llm_response = await client.generate_summary(llm_input)
+        if llm_response.flagged == True:
+            return f"This spending summary for {llm_response.period} has been flagged for review, so an automated narrative wasn't generated. You can still check your recorded totals below, and {llm_response.needs_review_count} transactions currently need review."
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
     

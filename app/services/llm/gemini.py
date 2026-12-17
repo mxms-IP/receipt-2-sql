@@ -2,6 +2,7 @@
 
 import base64
 from http.client import HTTPException
+import re
 import uuid
 from pydantic import ValidationError
 from google import genai
@@ -183,7 +184,7 @@ class GeminiClient:
                             )
     
                 self._log_usage(response)
-                summary= SummaryOutput(period= f"{llm_input.start_date} to {llm_input.end_date}", summary_text= response.text, total_spent= llm_input.total_spent, top_category= llm_input.top_category, needs_review_count= llm_input.needs_review_count, flagged= False)
+                summary= SummaryOutput(period= f"{llm_input.start_date} to {llm_input.end_date}", summary_text= response.text, total_spent= llm_input.total_spent, top_category= llm_input.top_category, needs_review_count= llm_input.needs_review_count, flagged= self.validate_summary(response.text, llm_input))
               
                 return summary
     
@@ -199,3 +200,15 @@ class GeminiClient:
                 # then raise a ValueError explaining the API call failed
                 logger.error(f"Exception occured: {e}")
                 raise ValueError("There was error in response retreival")
+
+
+    def validate_summary(self, summary_text: str, data: SummaryInput) -> bool:
+        numbers_in_text = re.findall(r"[\d,]+\.?\d*", summary_text)
+        allowed_numbers = {str(v) for v in data.total_spent.values()}
+        allowed_numbers |= {str(data.needs_review_count), str(data.transaction_count)}
+        
+        for n in numbers_in_text:
+            clean = n.replace(",", "")
+            if clean not in allowed_numbers:
+                return False
+        return True
