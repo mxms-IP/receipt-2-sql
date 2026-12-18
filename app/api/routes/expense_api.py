@@ -130,7 +130,8 @@ async def extract_expense_from_audio(request: Request, user_id: uuid.UUID, file:
 
     if file.content_type not in ALLOWED_MIME_TYPES_AUDIO:
             raise HTTPException(status_code=400, detail="Unsupported format. Supported formats are mp3, wav, ogg, m4a.")
-    
+    if len(file) > MAX_FILE_SIZE:
+            raise HTTPException(status_code=400, detail="File too large. Maximum size is 5MB.")
 
     contents= await file.read() #gets bytes
     with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp:

@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     # Extraction settings
     MIN_CONFIDENCE_THRESHOLD: float = 0.70    # below this, a record is flagged for review
     MAX_INPUT_LENGTH: int = 2000
+    
 
     #Rate Limits
     default_limit: str 
