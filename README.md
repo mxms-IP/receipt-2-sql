@@ -6,6 +6,8 @@ stores it in Postgres. Built for Pakistani users: it understands English, Urdu,
 and Roman Urdu, and defaults to PKR. 
 It also provides summary and analytics of your expenditure
 
+[Visit receipt-2-sql](https://receipt-2-sql-4f2f813c.fastapicloud.dev/docs)
+
 ## What it does
 
 Three ways in, one clean record out:
